@@ -4,13 +4,9 @@
     <!-- ===== HEADER ===== -->
     <header class="header-cuaderno">
       <div class="header-left">
-        <svg class="icon icon-lg" viewBox="0 0 24 24">
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-          <line x1="8" y1="7" x2="16" y2="7"/>
-          <line x1="8" y1="11" x2="16" y2="11"/>
-          <line x1="8" y1="15" x2="12" y2="15"/>
-        </svg>
+        <div class="logo-container">
+          <img src="/src/assets/logo.png" alt="Mi Cuaderno" class="logo-img" />
+        </div>
         <div>
           <h1>Mi Cuaderno</h1>
           <span class="header-sub">{{ albumes.length }} cuadernos</span>
@@ -22,13 +18,19 @@
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
           </svg>
         </button>
+        <button class="btn-logout" @click="logout" title="Cerrar sesión">
+          <svg class="icon" viewBox="0 0 24 24">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </button>
       </div>
     </header>
 
     <!-- ===== VISTA: LISTA DE CUADERNOS ===== -->
     <div v-if="!albumActivo" class="vista-cuadernos">
       
-      <!-- ===== BOTÓN NUEVO CUADERNO (IZQUIERDA) ===== -->
       <div class="crear-cuaderno">
         <button class="btn btn-primary" @click="abrirModalCrear">
           <svg class="icon" viewBox="0 0 24 24">
@@ -39,8 +41,7 @@
         </button>
       </div>
 
-      <!-- ===== GRID DE CUADERNOS ===== -->
-      <div class="grid-cuadernos">
+      <div class="grid-cuadernos" v-if="!cargando">
         <div 
           v-for="album in albumes" 
           :key="album.id"
@@ -81,7 +82,6 @@
           </div>
         </div>
 
-        <!-- Mensaje vacío -->
         <div v-if="albumes.length === 0" class="mensaje-vacio">
           <svg class="icon icon-xl" viewBox="0 0 24 24">
             <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
@@ -90,6 +90,11 @@
           <h3>¡Crea tu primer cuaderno!</h3>
           <p>Haz clic en "Nuevo cuaderno" para comenzar</p>
         </div>
+      </div>
+
+      <div v-if="cargando" class="cargando">
+        <div class="spinner"></div>
+        <p>Cargando tus cuadernos...</p>
       </div>
     </div>
 
@@ -161,7 +166,7 @@
         class="input-oculto"
       />
 
-      <div class="galeria">
+      <div class="galeria" v-if="!cargandoFotos">
         <div 
           v-for="(foto, index) in fotosFiltradas" 
           :key="foto.id"
@@ -213,6 +218,11 @@
           <h3>No se encontraron fotos</h3>
           <p>Intenta con otra búsqueda</p>
         </div>
+      </div>
+
+      <div v-if="cargandoFotos" class="cargando">
+        <div class="spinner"></div>
+        <p>Cargando fotos...</p>
       </div>
 
       <div class="contador-fotos" v-if="albumActual">
@@ -313,6 +323,9 @@ import ModalFoto from './ModalFoto.vue'
 import ModalCrearAlbum from './ModalCrearAlbum.vue'
 import ModalEditarAlbum from './ModalEditarAlbum.vue'
 import ModalSubirFoto from './ModalSubirFoto.vue'
+import api from '../services/api'
+import { useAuthStore } from '../stores/auth'
+import { useRouter } from 'vue-router'
 
 export default {
   name: 'AlbumCuaderno',
@@ -355,6 +368,9 @@ export default {
       
       modalAbierto: false,
       indiceModal: null,
+      
+      cargando: false,
+      cargandoFotos: false,
       
       colores: [
         '#ede4ff', '#dcc8f8', '#c8b0f0', '#b094e8',
@@ -405,8 +421,7 @@ export default {
   },
   
   mounted() {
-    this.cargarDatos()
-    this.albumActivo = null
+    this.cargarAlbumes()
   },
   
   methods: {
@@ -435,6 +450,50 @@ export default {
       })
     },
     
+    // ===== LOGOUT =====
+    logout() {
+      const authStore = useAuthStore()
+      const router = useRouter()
+      authStore.logout()
+      router.push('/login')
+    },
+    
+    // ===== CARGAR ÁLBUMES =====
+    async cargarAlbumes() {
+      this.cargando = true
+      try {
+        const response = await api.get('/albumes')
+        if (response.data.success) {
+          this.albumes = response.data.albumes
+        }
+      } catch (error) {
+        console.error('Error al cargar álbumes:', error)
+      } finally {
+        this.cargando = false
+      }
+    },
+    
+    async cargarFotos(albumId) {
+      this.cargandoFotos = true
+      try {
+        const response = await api.get('/albumes')
+        if (response.data.success) {
+          const album = response.data.albumes.find(a => a.id === albumId)
+          if (album) {
+            const index = this.albumes.findIndex(a => a.id === albumId)
+            if (index !== -1) {
+              this.albumes[index].fotos = album.fotos || []
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Error al cargar fotos:', error)
+      } finally {
+        this.cargandoFotos = false
+      }
+    },
+    
+    // ===== CREAR ÁLBUM =====
     abrirModalCrear() {
       this.mostrarModalCrear = true
     },
@@ -442,18 +501,24 @@ export default {
       this.mostrarModalCrear = false
     },
     
-    crearAlbum(datos) {
-      this.albumes.push({
-        id: Date.now(),
-        nombre: datos.nombre,
-        color: datos.color,
-        emoji: datos.emoji,
-        fechaCreacion: new Date().toISOString(),
-        fotos: []
-      })
-      this.guardarDatos()
+    async crearAlbum(datos) {
+      try {
+        const response = await api.post('/albumes', {
+          nombre: datos.nombre,
+          color: datos.color,
+          emoji: datos.emoji
+        })
+        
+        if (response.data.success) {
+          this.albumes.unshift(response.data.album)
+          this.guardarDatos()
+        }
+      } catch (error) {
+        console.error('Error al crear álbum:', error)
+      }
     },
     
+    // ===== EDITAR ÁLBUM =====
     abrirModalEditar(id) {
       const album = this.albumes.find(a => a.id === id)
       if (album) {
@@ -465,15 +530,72 @@ export default {
       this.mostrarModalEditar = false
       this.albumEditando = null
     },
-    guardarEdicionAlbum(datos) {
+    
+    async guardarEdicionAlbum(datos) {
       if (this.albumEditando) {
-        this.albumEditando.nombre = datos.nombre
-        this.albumEditando.emoji = datos.emoji
-        this.albumEditando.color = datos.color
-        this.guardarDatos()
+        try {
+          const response = await api.put(`/albumes/${this.albumEditando.id}`, {
+            nombre: datos.nombre,
+            color: datos.color,
+            emoji: datos.emoji
+          })
+          
+          if (response.data.success) {
+            this.albumEditando.nombre = datos.nombre
+            this.albumEditando.emoji = datos.emoji
+            this.albumEditando.color = datos.color
+            this.guardarDatos()
+          }
+        } catch (error) {
+          console.error('Error al editar álbum:', error)
+        }
       }
     },
     
+    // ===== ELIMINAR ÁLBUM =====
+    confirmarEliminarAlbum(id) {
+      this.albumAEliminar = id
+      this.mostrarModalEliminarAlbum = true
+    },
+    
+    async eliminarAlbumConfirmado() {
+      if (this.albumAEliminar) {
+        try {
+          const response = await api.delete(`/albumes/${this.albumAEliminar}`)
+          if (response.data.success) {
+            this.albumes = this.albumes.filter(a => a.id !== this.albumAEliminar)
+            if (this.albumActivo === this.albumAEliminar) {
+              this.albumActivo = null
+            }
+            this.guardarDatos()
+          }
+        } catch (error) {
+          console.error('Error al eliminar álbum:', error)
+        }
+      }
+      this.cancelarEliminarAlbum()
+    },
+    
+    cancelarEliminarAlbum() {
+      this.mostrarModalEliminarAlbum = false
+      this.albumAEliminar = null
+    },
+    
+    // ===== ÁLBUMES =====
+    abrirAlbum(id) {
+      this.albumActivo = id
+      this.busqueda = ''
+      this.filtroActivo = 'todas'
+      this.cargarFotos(id)
+    },
+    
+    cerrarAlbum() {
+      this.albumActivo = null
+      this.busqueda = ''
+      this.filtroActivo = 'todas'
+    },
+    
+    // ===== SUBIR FOTOS =====
     abrirSelector() {
       if (!this.albumActivo) return
       this.$refs.inputArchivo.click()
@@ -497,22 +619,26 @@ export default {
       this.mostrarModalSubir = true
     },
     
-    subirFotoConNombre(nombreFoto) {
+    async subirFotoConNombre(nombreFoto) {
       const album = this.albumActual
       if (!album || !this.archivoSeleccionado) return
       
-      if (!album.fotos) album.fotos = []
-      
       const reader = new FileReader()
-      reader.onload = (e) => {
-        album.fotos.push({
-          id: Date.now() + Math.random(),
-          url: e.target.result,
-          nombre: nombreFoto.trim(),
-          fecha: new Date().toISOString(),
-          favorita: false
-        })
-        this.guardarDatos()
+      reader.onload = async (e) => {
+        try {
+          const response = await api.post(`/albumes/${album.id}/fotos`, {
+            url: e.target.result,
+            nombre: nombreFoto.trim()
+          })
+          
+          if (response.data.success) {
+            if (!album.fotos) album.fotos = []
+            album.fotos.unshift(response.data.foto)
+            this.guardarDatos()
+          }
+        } catch (error) {
+          console.error('Error al subir foto:', error)
+        }
         this.procesarSiguienteArchivo()
       }
       reader.readAsDataURL(this.archivoSeleccionado)
@@ -523,70 +649,57 @@ export default {
       this.archivoSeleccionado = null
     },
     
-    abrirAlbum(id) {
-      this.albumActivo = id
-      this.busqueda = ''
-      this.filtroActivo = 'todas'
-    },
-    cerrarAlbum() {
-      this.albumActivo = null
-      this.busqueda = ''
-      this.filtroActivo = 'todas'
-    },
-    
-    confirmarEliminarAlbum(id) {
-      this.albumAEliminar = id
-      this.mostrarModalEliminarAlbum = true
-    },
-    eliminarAlbumConfirmado() {
-      if (this.albumAEliminar) {
-        this.albumes = this.albumes.filter(a => a.id !== this.albumAEliminar)
-        if (this.albumActivo === this.albumAEliminar) {
-          this.albumActivo = null
-        }
-        this.guardarDatos()
-      }
-      this.cancelarEliminarAlbum()
-    },
-    cancelarEliminarAlbum() {
-      this.mostrarModalEliminarAlbum = false
-      this.albumAEliminar = null
-    },
-    
-    toggleFavorito(index) {
+    // ===== FAVORITOS =====
+    async toggleFavorito(index) {
       const album = this.albumActual
       if (!album || !album.fotos) return
       
       const foto = this.fotosFiltradas[index]
-      const fotoReal = album.fotos.find(f => f.id === foto.id)
-      if (fotoReal) {
-        fotoReal.favorita = !fotoReal.favorita
-        this.guardarDatos()
+      try {
+        const response = await api.put(`/fotos/${foto.id}/favorita`)
+        if (response.data.success) {
+          const fotoReal = album.fotos.find(f => f.id === foto.id)
+          if (fotoReal) {
+            fotoReal.favorita = !fotoReal.favorita
+            this.guardarDatos()
+          }
+        }
+      } catch (error) {
+        console.error('Error al cambiar favorito:', error)
       }
     },
     
+    // ===== ELIMINAR FOTO =====
     confirmarEliminarFoto(index) {
       this.fotoAEliminar = index
       this.mostrarModalEliminarFoto = true
     },
-    eliminarFotoConfirmado() {
+    
+    async eliminarFotoConfirmado() {
       const album = this.albumActual
       if (!album || !album.fotos) return
       
       if (this.fotoAEliminar !== null) {
         const foto = this.fotosFiltradas[this.fotoAEliminar]
-        if (foto) {
-          album.fotos = album.fotos.filter(f => f.id !== foto.id)
-          this.guardarDatos()
+        try {
+          const response = await api.delete(`/fotos/${foto.id}`)
+          if (response.data.success) {
+            album.fotos = album.fotos.filter(f => f.id !== foto.id)
+            this.guardarDatos()
+          }
+        } catch (error) {
+          console.error('Error al eliminar foto:', error)
         }
       }
       this.cancelarEliminarFoto()
     },
+    
     cancelarEliminarFoto() {
       this.mostrarModalEliminarFoto = false
       this.fotoAEliminar = null
     },
     
+    // ===== MODAL FOTO =====
     abrirModal(index) {
       this.indiceModal = index
       this.modalAbierto = true
@@ -613,28 +726,8 @@ export default {
     },
     
     guardarDatos() {
-      const datos = { albumes: this.albumes }
-      localStorage.setItem('cuadernoFotos', JSON.stringify(datos))
-    },
-    
-    cargarDatos() {
-      const guardado = localStorage.getItem('cuadernoFotos')
-      if (guardado) {
-        try {
-          const datos = JSON.parse(guardado)
-          this.albumes = datos.albumes.map(album => ({
-            ...album,
-            fotos: album.fotos || []
-          })) || []
-          this.albumActivo = null
-        } catch {
-          this.albumes = []
-          this.albumActivo = null
-        }
-      } else {
-        this.albumes = []
-        this.albumActivo = null
-      }
+      // Solo para mantener la UI sincronizada
+      // Los datos ya se guardan en el backend
     }
   }
 }
@@ -642,7 +735,7 @@ export default {
 
 <style scoped>
 /* ========================================== */
-/* ===== CONTENEDOR CENTRADO ===== */
+/* ===== CONTENEDOR ===== */
 /* ========================================== */
 
 .album-container {
@@ -689,10 +782,23 @@ export default {
   gap: 14px;
 }
 
-.header-left .icon {
-  color: var(--violet-600);
-  width: 32px;
-  height: 32px;
+.logo-container {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.logo-img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  border-radius: 10px;
+  flex-shrink: 0;
+  transition: var(--transition);
+}
+
+.logo-img:hover {
+  transform: scale(1.05) rotate(-3deg);
 }
 
 .header-left h1 {
@@ -733,8 +839,55 @@ export default {
   transform: rotate(20deg);
 }
 
+.btn-logout {
+  padding: 8px;
+  border: none;
+  background: rgba(239, 68, 68, 0.1);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: var(--transition);
+  color: var(--danger);
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-logout:hover {
+  background: rgba(239, 68, 68, 0.2);
+  transform: scale(1.05);
+}
+
 /* ========================================== */
-/* ===== BOTÓN NUEVO CUADERNO (IZQUIERDA) ===== */
+/* ===== CARGANDO ===== */
+/* ========================================== */
+
+.cargando {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  color: var(--text-muted);
+  grid-column: 1 / -1;
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--border-color);
+  border-top-color: var(--violet-600);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ========================================== */
+/* ===== BOTÓN NUEVO CUADERNO ===== */
 /* ========================================== */
 
 .crear-cuaderno {
@@ -1298,7 +1451,7 @@ export default {
 }
 
 /* ========================================== */
-/* ===== FOOTER PERFECTO ===== */
+/* ===== FOOTER ===== */
 /* ========================================== */
 
 .footer {
@@ -1358,6 +1511,11 @@ export default {
 @media (max-width: 600px) {
   .album-container {
     padding: 12px 14px;
+  }
+  
+  .logo-img {
+    width: 34px;
+    height: 34px;
   }
   
   .header-left h1 {

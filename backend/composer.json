@@ -1,0 +1,23 @@
+{
+  "name": "album/backend",
+  "description": "Backend para álbum de fotos",
+  "type": "project",
+  "require": {
+    "php": "^8.0",
+    "firebase/php-jwt": "6.0.0",
+    "vlucas/phpdotenv": "^5.5"
+  },
+  "autoload": {
+    "psr-4": {
+      "": ""
+    }
+  },
+  "config": {
+    "allow-plugins": true,
+    "policy": {
+      "advisories": {
+        "block": false
+      }
+    }
+  }
+}
