@@ -13,11 +13,9 @@
     }
   },
   "config": {
-    "allow-plugins": true,
-    "policy": {
-      "advisories": {
-        "block": false
-      }
-    }
+    "allow-plugins": {
+      "composer/package-versions-deprecated": true
+    },
+    "platform-check": false
   }
 }

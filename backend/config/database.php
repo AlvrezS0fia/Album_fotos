@@ -13,7 +13,7 @@ class Database
     private function __construct()
     {
         $host = $_ENV['DB_HOST'] ?? 'localhost';
-        $dbname = $_ENV['DB_NAME'] ?? 'album_fotos_db';
+        $dbname = $_ENV['DB_NAME'] ?? 'album_db';
         $user = $_ENV['DB_USER'] ?? 'root';
         $pass = $_ENV['DB_PASS'] ?? '';
 

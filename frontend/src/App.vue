@@ -1,40 +1,25 @@
 <template>
   <div class="app-wrapper">
-    <AlbumCuaderno @alternar-tema="alternarTema" />
+    <router-view v-slot="{ Component }">
+      <component :is="Component" @alternar-tema="alternarTema" />
+    </router-view>
   </div>
 </template>
 
 <script>
-import AlbumCuaderno from './components/AlbumCuaderno.vue'
-
 export default {
   name: 'App',
-  components: { AlbumCuaderno },
-  
-  data() {
-    return { temaOscuro: false }
-  },
-  
-  watch: {
-    temaOscuro(valor) {
-      if (valor) {
-        document.body.classList.add('tema-oscuro')
-        localStorage.setItem('temaAlbum', 'oscuro')
-      } else {
-        document.body.classList.remove('tema-oscuro')
-        localStorage.setItem('temaAlbum', 'claro')
-      }
-    }
-  },
-  
-  mounted() {
-    const tema = localStorage.getItem('temaAlbum')
-    if (tema === 'oscuro') this.temaOscuro = true
-  },
-  
+
   methods: {
     alternarTema() {
-      this.temaOscuro = !this.temaOscuro
+      const oscuro = document.body.classList.toggle('tema-oscuro')
+      localStorage.setItem('tema', oscuro ? 'oscuro' : 'claro')
+    }
+  },
+
+  mounted() {
+    if (localStorage.getItem('tema') === 'oscuro') {
+      document.body.classList.add('tema-oscuro')
     }
   }
 }
@@ -42,7 +27,6 @@ export default {
 
 <style scoped>
 .app-wrapper {
-  max-width: 900px;
   margin: 0 auto;
   padding: 10px;
 }

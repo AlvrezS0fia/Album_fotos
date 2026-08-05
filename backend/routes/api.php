@@ -29,7 +29,34 @@ if ($path === '/auth/verify' && $method === 'GET') {
     exit;
 }
 
-// ===== RUTAS PROTEGIDAS =====
+if ($path === '/auth/logout' && $method === 'POST') {
+    echo json_encode(['success' => true, 'message' => 'Sesión cerrada']);
+    exit;
+}
+
+// ===== RUTAS DE PERFIL =====
+if ($path === '/user/profile' && $method === 'GET') {
+    require_once __DIR__ . '/../controllers/UserController.php';
+    $controller = new Controllers\UserController();
+    $controller->getProfile();
+    exit;
+}
+
+if ($path === '/user/profile' && $method === 'PUT') {
+    require_once __DIR__ . '/../controllers/UserController.php';
+    $controller = new Controllers\UserController();
+    $controller->updateProfile();
+    exit;
+}
+
+if ($path === '/user/password' && $method === 'PUT') {
+    require_once __DIR__ . '/../controllers/UserController.php';
+    $controller = new Controllers\UserController();
+    $controller->changePassword();
+    exit;
+}
+
+// ===== RUTAS DE ÁLBUMES =====
 if ($path === '/albumes' && $method === 'GET') {
     require_once __DIR__ . '/../controllers/AlbumController.php';
     $controller = new Controllers\AlbumController();

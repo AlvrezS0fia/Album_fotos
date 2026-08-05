@@ -6,7 +6,6 @@ use Config\Database;
 
 class Album
 {
-    // ===== ÁLBUMES =====
     public static function getAll($usuarioId)
     {
         return Database::fetchAll(
@@ -47,7 +46,6 @@ class Album
         );
     }
 
-    // ===== FOTOS =====
     public static function getFotos($albumId, $usuarioId)
     {
         return Database::fetchAll(

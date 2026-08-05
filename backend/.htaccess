@@ -8,7 +8,3 @@ Header set Access-Control-Allow-Origin "http://localhost:5173"
 Header set Access-Control-Allow-Methods "GET, POST, PUT, DELETE, OPTIONS"
 Header set Access-Control-Allow-Headers "Content-Type, Authorization, X-Requested-With"
 Header set Access-Control-Allow-Credentials "true"
-
-<FilesMatch "\.(jpg|jpeg|png|gif|webp|svg)$">
-    Header set Cache-Control "max-age=2592000, public"
-</FilesMatch>

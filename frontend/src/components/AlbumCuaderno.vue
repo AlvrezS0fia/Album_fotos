@@ -1,11 +1,16 @@
 <template>
   <div class="album-container">
     
-    <!-- ===== HEADER ===== -->
+    <!-- ===== HEADER CON PERFIL Y LOGOUT ===== -->
     <header class="header-cuaderno">
       <div class="header-left">
         <div class="logo-container">
-          <img src="/src/assets/logo.png" alt="Mi Cuaderno" class="logo-img" />
+          <img 
+            src="/logo.png" 
+            alt="Mi Cuaderno" 
+            class="logo-img"
+            @error="handleLogoError"
+          />
         </div>
         <div>
           <h1>Mi Cuaderno</h1>
@@ -13,12 +18,18 @@
         </div>
       </div>
       <div class="header-actions">
+        <button class="btn-perfil" @click="$router.push('/perfil')" title="Mi perfil">
+          <svg class="icon" viewBox="0 0 24 24">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+        </button>
         <button class="btn-tema" @click="$emit('alternar-tema')" title="Cambiar tema">
           <svg class="icon" viewBox="0 0 24 24">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
           </svg>
         </button>
-        <button class="btn-logout" @click="logout" title="Cerrar sesión">
+        <button class="btn-logout" @click="handleLogout" title="Cerrar sesión">
           <svg class="icon" viewBox="0 0 24 24">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
             <polyline points="16 17 21 12 16 7"/>
@@ -83,12 +94,24 @@
         </div>
 
         <div v-if="albumes.length === 0" class="mensaje-vacio">
-          <svg class="icon icon-xl" viewBox="0 0 24 24">
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-          </svg>
-          <h3>¡Crea tu primer cuaderno!</h3>
-          <p>Haz clic en "Nuevo cuaderno" para comenzar</p>
+          <div class="vacio-icono">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+              <line x1="8" y1="7" x2="16" y2="7"/>
+              <line x1="8" y1="11" x2="16" y2="11"/>
+              <line x1="8" y1="15" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <h3>¡Bienvenido a Mi Cuaderno!</h3>
+          <p>Organiza tus recuerdos creando tu primer cuaderno</p>
+          <button class="btn-primero" @click="abrirModalCrear">
+            <svg class="icon" viewBox="0 0 24 24">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            Crear mi primer cuaderno
+          </button>
         </div>
       </div>
 
@@ -258,6 +281,10 @@
       @cancelar="cerrarModalSubir"
     />
 
+    <div v-if="errorSubida" class="subida-error">
+      {{ errorSubida }}
+    </div>
+
     <ModalConfirmacion
       :visible="mostrarModalEliminarAlbum"
       titulo="¿Eliminar cuaderno?"
@@ -290,7 +317,6 @@
       @siguiente="siguienteFoto"
     />
 
-    <!-- ===== FOOTER ===== -->
     <footer class="footer">
       <div class="footer-content">
         <p>
@@ -325,7 +351,6 @@ import ModalEditarAlbum from './ModalEditarAlbum.vue'
 import ModalSubirFoto from './ModalSubirFoto.vue'
 import api from '../services/api'
 import { useAuthStore } from '../stores/auth'
-import { useRouter } from 'vue-router'
 
 export default {
   name: 'AlbumCuaderno',
@@ -344,34 +369,27 @@ export default {
     return {
       albumes: [],
       albumActivo: null,
-      
       busqueda: '',
       opcionesFiltro: [
         { valor: 'todas', etiqueta: 'Todas' },
         { valor: 'favoritas', etiqueta: 'Favoritas' }
       ],
       filtroActivo: 'todas',
-      
       mostrarModalCrear: false,
       mostrarModalEditar: false,
       albumEditando: null,
-      
       mostrarModalSubir: false,
       archivoSeleccionado: null,
       archivosPendientes: [],
-      
+      errorSubida: '',
       mostrarModalEliminarAlbum: false,
       albumAEliminar: null,
-      
       mostrarModalEliminarFoto: false,
       fotoAEliminar: null,
-      
       modalAbierto: false,
       indiceModal: null,
-      
       cargando: false,
       cargandoFotos: false,
-      
       colores: [
         '#ede4ff', '#dcc8f8', '#c8b0f0', '#b094e8',
         '#fce7f3', '#fbcfe8', '#f9a8d4',
@@ -379,7 +397,6 @@ export default {
         '#fef3c7', '#fde68a',
         '#dbeafe', '#bfdbfe'
       ],
-      
       emojis: ['📓', '📘', '📙', '📗', '📒', '📕', '📔', '📚', '🌸', '🌊', '⭐', '🌈', '🎀', '💎', '🌺', '🦋', '🌙', '☀️', '🍀']
     }
   },
@@ -388,33 +405,26 @@ export default {
     albumActual() {
       return this.albumes.find(a => a.id === this.albumActivo)
     },
-    
     fotosFiltradas() {
       if (!this.albumActual || !this.albumActual.fotos) return []
-      
       let resultado = [...this.albumActual.fotos]
-      
       if (this.filtroActivo === 'favoritas') {
         resultado = resultado.filter(f => f.favorita)
       }
-      
       if (this.busqueda.trim()) {
         const termino = this.busqueda.toLowerCase().trim()
         resultado = resultado.filter(f => 
           f.nombre.toLowerCase().includes(termino)
         )
       }
-      
       return resultado
     },
-    
     fotoModal() {
       if (this.indiceModal !== null && this.fotosFiltradas[this.indiceModal]) {
         return this.fotosFiltradas[this.indiceModal]
       }
       return null
     },
-    
     totalFotos() {
       return this.albumes.reduce((total, album) => total + (album.fotos ? album.fotos.length : 0), 0)
     }
@@ -430,11 +440,9 @@ export default {
       const r = parseInt(hex.substring(0, 2), 16)
       const g = parseInt(hex.substring(2, 4), 16)
       const b = parseInt(hex.substring(4, 6), 16)
-      
       const nuevoR = Math.floor(r * 0.7)
       const nuevoG = Math.floor(g * 0.7)
       const nuevoB = Math.floor(b * 0.7)
-      
       return `#${nuevoR.toString(16).padStart(2, '0')}${nuevoG.toString(16).padStart(2, '0')}${nuevoB.toString(16).padStart(2, '0')}`
     },
     
@@ -449,13 +457,18 @@ export default {
         minute: '2-digit'
       })
     },
+
+    handleLogoError() {
+      const logo = this.$el.querySelector('.logo-img')
+      if (logo) {
+        logo.style.display = 'none'
+      }
+    },
     
     // ===== LOGOUT =====
-    logout() {
+    handleLogout() {
       const authStore = useAuthStore()
-      const router = useRouter()
       authStore.logout()
-      router.push('/login')
     },
     
     // ===== CARGAR ÁLBUMES =====
@@ -500,7 +513,6 @@ export default {
     cerrarModalCrear() {
       this.mostrarModalCrear = false
     },
-    
     async crearAlbum(datos) {
       try {
         const response = await api.post('/albumes', {
@@ -508,10 +520,8 @@ export default {
           color: datos.color,
           emoji: datos.emoji
         })
-        
         if (response.data.success) {
           this.albumes.unshift(response.data.album)
-          this.guardarDatos()
         }
       } catch (error) {
         console.error('Error al crear álbum:', error)
@@ -530,7 +540,6 @@ export default {
       this.mostrarModalEditar = false
       this.albumEditando = null
     },
-    
     async guardarEdicionAlbum(datos) {
       if (this.albumEditando) {
         try {
@@ -539,12 +548,10 @@ export default {
             color: datos.color,
             emoji: datos.emoji
           })
-          
           if (response.data.success) {
             this.albumEditando.nombre = datos.nombre
             this.albumEditando.emoji = datos.emoji
             this.albumEditando.color = datos.color
-            this.guardarDatos()
           }
         } catch (error) {
           console.error('Error al editar álbum:', error)
@@ -557,7 +564,6 @@ export default {
       this.albumAEliminar = id
       this.mostrarModalEliminarAlbum = true
     },
-    
     async eliminarAlbumConfirmado() {
       if (this.albumAEliminar) {
         try {
@@ -567,7 +573,6 @@ export default {
             if (this.albumActivo === this.albumAEliminar) {
               this.albumActivo = null
             }
-            this.guardarDatos()
           }
         } catch (error) {
           console.error('Error al eliminar álbum:', error)
@@ -575,7 +580,6 @@ export default {
       }
       this.cancelarEliminarAlbum()
     },
-    
     cancelarEliminarAlbum() {
       this.mostrarModalEliminarAlbum = false
       this.albumAEliminar = null
@@ -588,7 +592,6 @@ export default {
       this.filtroActivo = 'todas'
       this.cargarFotos(id)
     },
-    
     cerrarAlbum() {
       this.albumActivo = null
       this.busqueda = ''
@@ -600,16 +603,15 @@ export default {
       if (!this.albumActivo) return
       this.$refs.inputArchivo.click()
     },
-    
     subirFotos(event) {
       const archivos = event.target.files
       if (!archivos || archivos.length === 0) return
-      
-      this.archivosPendientes = Array.from(archivos)
+      const archivosValidos = Array.from(archivos).filter(archivo => archivo.type.startsWith('image/'))
+      if (archivosValidos.length === 0) return
+      this.archivosPendientes = archivosValidos
       this.procesarSiguienteArchivo()
       this.$refs.inputArchivo.value = ''
     },
-    
     procesarSiguienteArchivo() {
       if (this.archivosPendientes.length === 0) {
         this.cerrarModalSubir()
@@ -618,11 +620,10 @@ export default {
       this.archivoSeleccionado = this.archivosPendientes.shift()
       this.mostrarModalSubir = true
     },
-    
     async subirFotoConNombre(nombreFoto) {
+      this.errorSubida = ''
       const album = this.albumActual
       if (!album || !this.archivoSeleccionado) return
-      
       const reader = new FileReader()
       reader.onload = async (e) => {
         try {
@@ -630,20 +631,24 @@ export default {
             url: e.target.result,
             nombre: nombreFoto.trim()
           })
-          
           if (response.data.success) {
             if (!album.fotos) album.fotos = []
             album.fotos.unshift(response.data.foto)
-            this.guardarDatos()
+          } else {
+            this.errorSubida = response.data?.error || response.data?.message || 'Error al subir la foto'
           }
         } catch (error) {
           console.error('Error al subir foto:', error)
+          this.errorSubida = 'Error de conexión al subir la foto'
         }
+        this.procesarSiguienteArchivo()
+      }
+      reader.onerror = () => {
+        this.errorSubida = 'No se pudo leer el archivo. Intenta con otra imagen.'
         this.procesarSiguienteArchivo()
       }
       reader.readAsDataURL(this.archivoSeleccionado)
     },
-    
     cerrarModalSubir() {
       this.mostrarModalSubir = false
       this.archivoSeleccionado = null
@@ -653,7 +658,6 @@ export default {
     async toggleFavorito(index) {
       const album = this.albumActual
       if (!album || !album.fotos) return
-      
       const foto = this.fotosFiltradas[index]
       try {
         const response = await api.put(`/fotos/${foto.id}/favorita`)
@@ -661,7 +665,6 @@ export default {
           const fotoReal = album.fotos.find(f => f.id === foto.id)
           if (fotoReal) {
             fotoReal.favorita = !fotoReal.favorita
-            this.guardarDatos()
           }
         }
       } catch (error) {
@@ -674,18 +677,15 @@ export default {
       this.fotoAEliminar = index
       this.mostrarModalEliminarFoto = true
     },
-    
     async eliminarFotoConfirmado() {
       const album = this.albumActual
       if (!album || !album.fotos) return
-      
       if (this.fotoAEliminar !== null) {
         const foto = this.fotosFiltradas[this.fotoAEliminar]
         try {
           const response = await api.delete(`/fotos/${foto.id}`)
           if (response.data.success) {
             album.fotos = album.fotos.filter(f => f.id !== foto.id)
-            this.guardarDatos()
           }
         } catch (error) {
           console.error('Error al eliminar foto:', error)
@@ -693,7 +693,6 @@ export default {
       }
       this.cancelarEliminarFoto()
     },
-    
     cancelarEliminarFoto() {
       this.mostrarModalEliminarFoto = false
       this.fotoAEliminar = null
@@ -723,21 +722,12 @@ export default {
       if (filtro === 'todas') return album.fotos.length
       if (filtro === 'favoritas') return album.fotos.filter(f => f.favorita).length
       return 0
-    },
-    
-    guardarDatos() {
-      // Solo para mantener la UI sincronizada
-      // Los datos ya se guardan en el backend
     }
   }
 }
 </script>
 
 <style scoped>
-/* ========================================== */
-/* ===== CONTENEDOR ===== */
-/* ========================================== */
-
 .album-container {
   max-width: 900px;
   width: 100%;
@@ -761,10 +751,6 @@ export default {
     min-height: 100vh;
   }
 }
-
-/* ========================================== */
-/* ===== HEADER ===== */
-/* ========================================== */
 
 .header-cuaderno {
   display: flex;
@@ -819,6 +805,26 @@ export default {
   gap: 8px;
 }
 
+.btn-perfil {
+  padding: 8px;
+  border: none;
+  background: var(--bg-input);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: var(--transition);
+  color: var(--text-secondary);
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-perfil:hover {
+  background: var(--violet-100);
+  transform: scale(1.05);
+}
+
 .btn-tema {
   padding: 8px;
   border: none;
@@ -859,49 +865,97 @@ export default {
   transform: scale(1.05);
 }
 
-/* ========================================== */
-/* ===== CARGANDO ===== */
-/* ========================================== */
-
-.cargando {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 60px 20px;
-  color: var(--text-muted);
-  grid-column: 1 / -1;
-}
-
-.spinner {
-  width: 40px;
-  height: 40px;
-  border: 3px solid var(--border-color);
-  border-top-color: var(--violet-600);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-/* ========================================== */
-/* ===== BOTÓN NUEVO CUADERNO ===== */
-/* ========================================== */
-
 .crear-cuaderno {
   margin-bottom: 20px;
   display: flex;
   justify-content: flex-start;
 }
 
-/* ========================================== */
-/* ===== VISTA: LISTA DE CUADERNOS ===== */
-/* ========================================== */
-
 .vista-cuadernos {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.grid-cuadernos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 18px;
+}
+
+.vista-cuadernos:has(.mensaje-vacio) {
+  justify-content: center;
+  align-items: center;
+}
+
+.mensaje-vacio {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.vacio-icono {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--violet-100), var(--violet-200));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.vacio-icono svg {
+  width: 36px;
+  height: 36px;
+  stroke: var(--violet-600);
+}
+
+.mensaje-vacio h3 {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.mensaje-vacio p {
+  font-size: 14px;
+  color: var(--text-muted);
+  max-width: 320px;
+  margin: 0 auto;
+}
+
+.btn-primero {
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border: none;
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, var(--violet-600), var(--violet-800));
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+  font-family: 'Quicksand', sans-serif;
+  box-shadow: 0 4px 16px rgba(124, 58, 237, 0.25);
+}
+
+.btn-primero:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(124, 58, 237, 0.35);
+}
+
+.btn-primero .icon {
+  width: 18px;
+  height: 18px;
 }
 
 .grid-cuadernos {
@@ -916,10 +970,6 @@ export default {
     gap: 12px;
   }
 }
-
-/* ========================================== */
-/* ===== TARJETA DEL ÁLBUM ===== */
-/* ========================================== */
 
 .album-card {
   background: var(--bg-card);
@@ -1052,38 +1102,75 @@ export default {
   color: var(--violet-600);
 }
 
-/* ========================================== */
-/* ===== MENSAJE VACÍO ===== */
-/* ========================================== */
-
 .mensaje-vacio {
   grid-column: 1 / -1;
   text-align: center;
   padding: 60px 20px;
   color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }
 
-.mensaje-vacio .icon {
-  color: var(--violet-300);
-  width: 56px;
-  height: 56px;
-  margin-bottom: 12px;
+.vacio-icono {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--violet-100), var(--violet-200));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.vacio-icono svg {
+  width: 36px;
+  height: 36px;
+  stroke: var(--violet-600);
 }
 
 .mensaje-vacio h3 {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  margin-bottom: 4px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 2px;
 }
 
 .mensaje-vacio p {
   font-size: 14px;
+  color: var(--text-muted);
+  max-width: 320px;
+  margin: 0 auto;
 }
 
-/* ========================================== */
-/* ===== VISTA: CUADERNO ABIERTO ===== */
-/* ========================================== */
+.btn-primero {
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border: none;
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, var(--violet-600), var(--violet-800));
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+  font-family: 'Quicksand', sans-serif;
+  box-shadow: 0 4px 16px rgba(124, 58, 237, 0.25);
+}
+
+.btn-primero:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(124, 58, 237, 0.35);
+}
+
+.btn-primero .icon {
+  width: 18px;
+  height: 18px;
+}
 
 .vista-album {
   flex: 1;
@@ -1205,10 +1292,6 @@ export default {
   height: 18px;
 }
 
-/* ========================================== */
-/* ===== CONTROLES ===== */
-/* ========================================== */
-
 .controles-album {
   display: flex;
   gap: 12px;
@@ -1291,10 +1374,6 @@ export default {
   font-size: 11px;
   font-weight: 600;
 }
-
-/* ========================================== */
-/* ===== GALERÍA ===== */
-/* ========================================== */
 
 .input-oculto {
   display: none;
@@ -1413,10 +1492,6 @@ export default {
   color: white;
 }
 
-/* ========================================== */
-/* ===== MENSAJES VACÍOS ===== */
-/* ========================================== */
-
 .mensaje-vacio-fotos {
   grid-column: 1 / -1;
   text-align: center;
@@ -1449,10 +1524,6 @@ export default {
   padding: 12px 0;
   flex-shrink: 0;
 }
-
-/* ========================================== */
-/* ===== FOOTER ===== */
-/* ========================================== */
 
 .footer {
   margin-top: 24px;
@@ -1503,10 +1574,6 @@ export default {
     justify-content: center;
   }
 }
-
-/* ========================================== */
-/* ===== RESPONSIVE ===== */
-/* ========================================== */
 
 @media (max-width: 600px) {
   .album-container {
@@ -1561,5 +1628,26 @@ export default {
   .album-acciones {
     opacity: 1;
   }
+}
+
+.subida-error {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(239, 68, 68, 0.95);
+  color: white;
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+  z-index: 10000;
+  animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateX(-50%) translateY(20px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
 </style>

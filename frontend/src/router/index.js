@@ -15,6 +15,12 @@ const routes = [
     meta: { guest: true }
   },
   {
+    path: '/perfil',
+    name: 'Perfil',
+    component: () => import('../components/PerfilUsuario.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/',
     name: 'Album',
     component: () => import('../components/AlbumCuaderno.vue'),
